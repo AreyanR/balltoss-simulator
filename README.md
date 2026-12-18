@@ -37,7 +37,10 @@ To try it straight away, pick `balltoss/controllers` and run `example_controller
 
 ## Plug in your own controller script
 
-Change these three things and nothing else:
+Pick its folder on the website and press Run. The simulator gives it the address, ID and token.
+
+If your controller script has comma's address written into it, or you run it yourself instead of with the Run button,
+change these three things and nothing else:
 
 | | comma's rig | This simulator |
 |---|---|---|

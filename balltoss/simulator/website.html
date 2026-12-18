@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balltoss Simulator</title>
+<style>
+  :root { --ink: #1c211d; --soft: #5d665f; --line: #d5dad3; --paper: #f6f7f4; --card: #fff; --ball: #2f7d1f; --red: #c62f1f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #e8ebe6; --soft: #9aa49c; --line: #343b35; --paper: #141714; --card: #1d211e; --ball: #7cc75f; --red: #ff6a57; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+  /* the picture is as big as the window allows, and everything else lines up with it */
+  :root { --panel: 360px; --gap: 28px; --screen: min(calc(100vw - 48px - var(--panel) - var(--gap)), calc((100vh - 110px) * 4 / 3)); }
+  main { width: calc(var(--screen) + var(--gap) + var(--panel)); margin: auto; padding: 18px 0; }
+  @media (max-width: 900px) { :root { --screen: calc(100vw - 40px); } main { width: var(--screen); } }
+  h1 { margin: 0; font-size: 30px; letter-spacing: -.03em; line-height: 1.1; }
+  p { margin: 0 0 10px; }
+  h2 { margin: 18px 0 8px; font-size: 17px; }
+  .soft { color: var(--soft); }
+  [hidden] { display: none !important; }
+  button, select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+  button { font-weight: 600; min-height: 38px; padding: 0 14px; cursor: pointer; }
+  button:disabled, select:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+  .go { color: #fff; background: #2f7d1f; border-color: #2f7d1f; }
+
+  /* the top row */
+  .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .bar h1 { flex: 1; }
+  .bar h1 span { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; letter-spacing: 0; }
+  .bar button, .bar .switch { min-height: 40px; }
+  .switch { padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-weight: 600; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+  .switch input { width: 18px; height: 18px; accent-color: var(--ball); }
+
+  /* the picture fills the height of the window, and the panel sits next to it */
+  .top { display: grid; grid-template-columns: var(--screen) var(--panel); gap: var(--gap); align-items: start; }
+  @media (max-width: 900px) { .top { grid-template-columns: var(--screen); } }
+  .screen { position: relative; width: var(--screen); aspect-ratio: 4 / 3;
+            background: #000; border-radius: 12px; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #note { position: absolute; inset: auto 0 0; padding: 8px 12px; background: #000a; color: #fff; }
+  #note:empty { display: none; }
+
+  /* the panel */
+  .numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+  .numbers > div { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  .numbers dt { color: var(--soft); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .numbers dd { margin: 2px 0 0; font-size: 52px; font-weight: 800; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+  #player:not([hidden]) { display: flex; align-items: center; margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--card);
+            border: 1px solid var(--line); color: var(--soft); font-size: 14px; }
+  #player::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--soft); }
+  #player.on { color: var(--ink); } #player.on::before { background: var(--ball); }
+  .card { margin-top: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  .top h2 { margin: 24px 0 10px; font-size: 13px; color: var(--soft); letter-spacing: .08em; text-transform: uppercase; }
+  .card > p { font-size: 14px; color: var(--soft); }
+  .wide { width: 100%; }
+  #message { min-height: 1.4em; margin-top: 8px; color: var(--red); font-size: 14px; }
+
+  /* your controller script */
+  .icon { width: 22px; height: 22px; flex: none; }
+  #choose { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%;
+            min-height: 170px; padding: 20px; border: 2px dashed var(--line); border-radius: 10px; background: var(--paper); }
+  #choose:hover:not(:disabled) { border-color: var(--ball); background: color-mix(in srgb, var(--ball) 8%, var(--paper)); }
+  #choose .icon { width: 40px; height: 40px; color: var(--ball); }
+  #choose strong { font-size: 17px; }
+  #choose small { color: var(--soft); font-weight: 400; font-size: 13px; }
+  .picked { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 8px; background: var(--paper); }
+  .picked .icon { width: 30px; height: 30px; color: var(--ball); }
+  .picked div { flex: 1; min-width: 0; }
+  #folder-name { display: block; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+  #folder { display: block; color: var(--soft); font-size: 12px; overflow-wrap: anywhere; }
+  #change { min-height: 32px; padding: 0 10px; font-size: 13px; }
+  #controller label { display: block; margin: 14px 0 6px; color: var(--soft); font-size: 13px; }
+  #file { width: 100%; min-height: 42px; padding: 0 10px; background: var(--paper); font-family: ui-monospace, Consolas, monospace; }
+  #run { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px;
+         margin-top: 14px; font-size: 18px; border-radius: 8px; }
+  #run.on { color: var(--red); background: color-mix(in srgb, var(--red) 12%, var(--card)); border-color: var(--red); }
+
+  /* replays */
+  dialog { width: min(560px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
+  dialog::backdrop { background: #000a; }
+  dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  dialog h2 { margin: 0; font-size: 18px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+  th, td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
+  th { color: var(--soft); font-weight: 500; }
+  .number { text-align: right; font-variant-numeric: tabular-nums; }
+  #replay { width: min(1400px, calc(100vw - 32px)); }
+  .replay { display: grid; grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr); gap: 16px; margin-top: 12px; }
+  @media (max-width: 900px) { .replay { grid-template-columns: minmax(0, 1fr); } }
+  #replay video { width: 100%; max-height: calc(100vh - 140px); border-radius: 6px; background: #000; }
+  #throws { margin: 6px 0 0; padding: 0; list-style: none; max-height: calc(100vh - 180px); overflow-y: auto;
+            border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+  #throws li { display: grid; grid-template-columns: 3.5em 1fr auto; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  #throws li:hover { background: var(--paper); }
+  #throws li.now { background: color-mix(in srgb, var(--ball) 22%, transparent); }
+  #throws .points { font-variant-numeric: tabular-nums; }
+  #throws:empty::before { content: 'No scoring throws were saved for this replay.'; display: block; padding: 10px; color: var(--soft); }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <h1>Balltoss Simulator</h1>
+    <label class="switch"><input type="checkbox" id="highlight"> Highlight the balls</label>
+    <button id="window">3D view</button>
+    <button id="replays">Replays</button>
+  </div>
+
+  <div class="top">
+    <div class="screen"><canvas id="live" width="960" height="720" aria-label="Live camera view"></canvas><canvas id="outlines" width="960" height="720" aria-hidden="true"></canvas><div id="note">Connecting to the camera…</div></div>
+
+    <div>
+      <dl class="numbers">
+        <div><dt>Score</dt><dd id="score">0.0</dd></div>
+        <div><dt>Time left</dt><dd id="left">4:30</dd></div>
+      </dl>
+      <p id="player" role="status" hidden></p>
+
+      <h2>Your controller script</h2>
+      <div id="controller-panel" class="card">
+        <button id="choose">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M12 10.5v6M9 13.5h6" stroke-linecap="round"/></svg>
+          <strong id="choose-text">Choose your controller script's folder</strong>
+          <small>Python or JavaScript. It plays one 4.5-minute turn, like on comma's rig.</small>
+        </button>
+        <div id="controller" hidden>
+          <div class="picked">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>
+            <div><span id="folder-name"></span><span id="folder"></span></div>
+            <button id="change">Change</button>
+          </div>
+          <label for="file">File that starts it</label>
+          <select id="file"></select>
+          <button id="run" class="go"><svg class="icon" id="run-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg><span id="run-text">Run</span></button>
+        </div>
+      </div>
+
+      <p id="message" role="alert"></p>
+    </div>
+  </div>
+
+  <dialog id="list" aria-labelledby="list-title">
+    <header><h2 id="list-title">Replays</h2><button id="close">Close</button></header>
+    <p id="empty" class="soft">Play a full 4.5 minutes and score something, and the replay shows up here.</p>
+    <table id="table" hidden>
+      <thead><tr><th>Who played</th><th class="number">Points</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </dialog>
+
+  <dialog id="replay" aria-labelledby="replay-title">
+    <header><h2 id="replay-title">Replay</h2><button id="close-replay">Close</button></header>
+    <div class="replay">
+      <video id="replay-video" controls></video>
+      <div>
+        <span class="soft">Throws that scored. Click one to jump there.</span>
+        <ol id="throws"></ol>
+      </div>
+    </div>
+  </dialog>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const feed = name => new WebSocket(`ws://${location.host}/api/live/${name}`);
+let lastNews = null;
+
+// The live picture. The camera sends H.264 video, and the browser unpacks it for us.
+function watchVideo() {
+  if (!window.VideoDecoder) { $('note').textContent = "This browser can't show the live video. Try Chrome or Edge."; return; }
+  const paper = $('live').getContext('2d');
+  const decoder = new VideoDecoder({
+    output: frame => { paper.drawImage(frame, 0, 0); frame.close(); $('note').textContent = ''; },
+    error: () => socket.close(),
+  });
+  decoder.configure({ codec: 'avc1.64001f', optimizeForLatency: true });
+  let ready = false, count = 0;
+  const socket = feed('video');
+  socket.binaryType = 'arraybuffer';
+  socket.onmessage = event => {
+    const bytes = new Uint8Array(event.data);
+    const whole = isWholePicture(bytes);
+    ready ||= whole;                        // we can only start at a whole picture
+    if (ready && decoder.state === 'configured')
+      decoder.decode(new EncodedVideoChunk({ type: whole ? 'key' : 'delta', timestamp: count++ * 50000, data: bytes }));
+  };
+  socket.onclose = () => {
+    if (decoder.state !== 'closed') decoder.close();
+    $('note').textContent = 'Lost the camera. Is the simulator still running? Trying again…';
+    setTimeout(watchVideo, 1500);
+  };
+}
+
+// Most video packets only say what changed. Type 5 means it holds a whole picture.
+function isWholePicture(bytes) {
+  for (let i = 0; i < bytes.length - 3; i++)
+    if (bytes[i] === 0 && bytes[i + 1] === 0 && bytes[i + 2] === 1 && (bytes[i + 3] & 31) === 5) return true;
+  return false;
+}
+
+// Draw a ring around every ball: yellow, or green while it's past the red line and scoring.
+let balls = [];
+
+function drawRings() {
+  const paper = $('outlines').getContext('2d');
+  paper.clearRect(0, 0, 960, 720);
+  if (!$('highlight').checked) return;
+  paper.lineWidth = 4;
+  for (const ball of balls) {
+    paper.strokeStyle = ball.scoring ? '#3dff3d' : '#ffe94a';
+    for (const outline of ball.contours) {
+      paper.beginPath();
+      for (const [column, row] of outline) paper.lineTo(column, row);
+      paper.closePath();
+      paper.stroke();
+    }
+  }
+}
+
+$('highlight').checked = localStorage.getItem('highlight') !== 'off';
+$('highlight').onchange = () => {
+  localStorage.setItem('highlight', $('highlight').checked ? 'on' : 'off');
+  drawRings();
+};
+
+function watchScore() {
+  const socket = feed('overlay');
+  socket.onmessage = event => {
+    const news = JSON.parse(event.data);
+    $('score').textContent = news.score.toFixed(1);
+    balls = Object.entries(news.objects).filter(([name]) => name.startsWith('ball')).map(([, ball]) => ball);
+    drawRings();
+    const left = news.ends - news.captured_at, playing = left > 0;
+    $('left').textContent = playing ? `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : '4:30';
+    if (lastNews && !playing) setTimeout(loadScores, 1500);
+    lastNews = playing;
+  };
+  socket.onclose = () => { balls = []; drawRings(); setTimeout(watchScore, 1500); };
+}
+
+async function send(page, message) {
+  const answer = await fetch(page, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(message) });
+  const result = await answer.json();
+  if (!answer.ok) throw Error(result.error);
+  return result;
+}
+
+// Your controller. Choose its folder, then run the file that starts it.
+let running = false, shownFiles = '';
+
+async function attempt(page, message) {
+  $('message').textContent = '';
+  try { await send(page, message); } catch (problem) { $('message').textContent = problem.message; }
+}
+
+// the window to choose a folder opens outside the browser, because the simulator needs to know where the files are
+async function choose() {
+  $('choose').disabled = $('change').disabled = true;
+  $('choose-text').textContent = 'Choose it in the window that opened…';
+  await attempt('/box/choose', {});
+  $('choose').disabled = $('change').disabled = false;
+  $('choose-text').textContent = "Choose your controller script's folder";
+}
+
+$('choose').onclick = $('change').onclick = choose;
+$('run').onclick = () => running ? attempt('/box/stop', {}) : attempt('/box/play', { file: $('file').value });
+
+function showController(controller) {
+  running = controller.running;
+  $('choose').hidden = controller.folder !== null;
+  $('controller').hidden = controller.folder === null;
+  $('folder').textContent = controller.folder;
+  $('folder').hidden = !controller.folder || !/[\\/]/.test(controller.folder);
+  $('folder-name').textContent = (controller.folder || '').split(/[\\/]/).filter(Boolean).pop() || '';
+  const files = JSON.stringify([controller.folder, controller.files]);
+  if (files !== shownFiles) {
+    shownFiles = files;
+    $('file').replaceChildren(...controller.files.map(file => new Option(file, file, false, file === controller.first_file)));
+  }
+  $('file').disabled = running;
+  $('run-text').textContent = running ? 'Stop' : 'Run';
+  $('run-icon').innerHTML = running ? '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>' : '<path d="M8 5.5v13l11-6.5z"/>';
+  $('run').classList.toggle('on', running);
+}
+
+async function watchController() {
+  try {
+    const news = await (await fetch('/box/news')).json();
+    showController(news.controller);
+    // only shows up when the controller script stops by itself, to say why
+    $('player').textContent = news.controller.crash ? `Your controller script stopped: ${news.controller.crash}` : '';
+    $('player').hidden = !news.controller.crash;
+    $('window').disabled = news.window;
+  } catch { /* the simulator is closed, and the camera note already says so */ }
+  setTimeout(watchController, 300);
+}
+
+// MuJoCo's own window, where you can turn the view around with the mouse
+$('window').onclick = () => attempt('/box/window', {});
+
+// Replays: the list of the best turns, and one turn's video next to its throws.
+$('replays').onclick = () => { loadScores(); $('list').showModal(); };
+$('close').onclick = () => $('list').close();
+
+async function loadScores() {
+  const { entries } = await (await fetch('/api/leaderboard')).json();
+  $('empty').hidden = entries.length > 0;
+  $('table').hidden = entries.length === 0;
+  $('rows').replaceChildren(...entries.map(entry => {
+    const row = document.createElement('tr'), watch = document.createElement('button');
+    row.insertCell().textContent = entry.label;
+    const points = row.insertCell();
+    points.textContent = entry.score.toFixed(1); points.className = 'number';
+    watch.textContent = 'Watch';
+    watch.setAttribute('aria-label', `Watch the replay of ${entry.label}`);
+    watch.onclick = () => showReplay(entry);
+    row.insertCell().append(watch);
+    return row;
+  }));
+}
+
+function clock(seconds) {
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+}
+
+let throwItems = [];
+
+async function showReplay(entry) {
+  $('replay-title').textContent = `${entry.label}, ${entry.score.toFixed(1)} points`;
+  $('replay-video').src = entry.replay;
+  let throws = [];
+  if (entry.throws) {
+    const answer = await fetch(entry.throws);
+    if (answer.ok) throws = await answer.json();
+  }
+  throwItems = throws.map(one => {
+    const item = document.createElement('li'), plural = one.balls === 1 ? 'ball' : 'balls';
+    for (const [text, kind] of [[clock(one.time), ''], [`${one.balls} ${plural}`, ''], [`+${one.points.toFixed(1)}`, 'points']])
+      item.append(Object.assign(document.createElement('span'), { textContent: text, className: kind }));
+    item.onclick = () => { $('replay-video').currentTime = one.time; $('replay-video').play(); };
+    item.time = one.time;
+    return item;
+  });
+  $('throws').replaceChildren(...throwItems);
+  $('list').close();
+  $('replay').showModal();
+}
+
+// light up the throw that's playing now
+$('replay-video').ontimeupdate = () => {
+  const now = $('replay-video').currentTime;
+  for (const item of throwItems) item.classList.toggle('now', item.time <= now && now < item.time + 6);
+};
+$('close-replay').onclick = () => $('replay').close();
+$('replay').onclose = () => $('replay-video').pause();
+
+watchVideo(); watchScore(); loadScores(); watchController();
+</script>
+</body>
+</html>

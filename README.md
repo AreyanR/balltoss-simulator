@@ -24,29 +24,17 @@ python3 -m venv .venv
 
 ## Run it
 
-Windows: double-click `START.bat`, or
-```powershell
-.venv\Scripts\python.exe balltoss\simulator\server.py
-```
+1. Start the simulator. Windows: double-click `START.bat`. Mac: `.venv/bin/mjpython balltoss/simulator/server.py`.
+   Linux: `.venv/bin/python balltoss/simulator/server.py`. The website opens in your browser.
+2. Click **Choose your controller script's folder** and pick the folder.
+3. Check **File that starts it**, then press **Run**.
 
-Mac: `.venv/bin/mjpython balltoss/simulator/server.py`
-Linux: `.venv/bin/python balltoss/simulator/server.py`
+To try it first, pick `balltoss/controllers` and `example_controller.py`.
 
-The website opens at http://127.0.0.1:8000. Pick a controller script's folder, press Run, and watch it play a 4.5-minute turn.
-To try it straight away, pick `balltoss/controllers` and run `example_controller.py`.
+## Your controller script
 
-## Plug in your own controller script
-
-Pick its folder on the website and press Run. The simulator gives it the address, ID and token.
-
-If your controller script has comma's address written into it, or you run it yourself instead of with the Run button,
-change these three things and nothing else:
-
-| | comma's rig | This simulator |
-|---|---|---|
-| Address | `https://balltoss.comma.ai` | `http://127.0.0.1:8000` |
-| ID | the one you booked | `practice` |
-| Token | the one you booked | `practice` |
+It talks to the simulator the same way it talks to comma's rig. If comma's address is written into it, swap it for the
+address the simulator prints in its window, and use `practice` as the ID and token.
 
 Same rules as the real rig: an arm stops if it hears nothing for 0.4 seconds, and commands and video have the same delay.
 

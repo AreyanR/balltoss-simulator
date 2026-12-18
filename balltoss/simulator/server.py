@@ -23,6 +23,7 @@ import queue
 import re
 import shutil
 import struct
+import socket
 import subprocess
 import sys
 import threading
@@ -259,7 +260,7 @@ class ControllerRunner:
     OUTPUT_FILE = saves.FOLDER / "controller_output.txt"
 
     # stops a Node.js controller script from connecting to anything that isn't on this computer
-    GUARD = CODE_FOLDER.parents[2] / "balltoss-winner" / "only_local.mjs"
+    GUARD = CODE_FOLDER / "only_local.mjs"
 
     # its own small program, because a window has to run in a program's main thread
     ASK_FOR_FOLDER = """
@@ -345,10 +346,7 @@ print(ascii(tkinter.filedialog.askdirectory(parent=window, title="Choose your co
 
         if shutil.which("node") is None:
             raise Problem(400, "This controller script needs Node.js. Install it, then try again")
-        program = ["node"]
-        if self.GUARD.exists():
-            program += ["--import", self.GUARD.as_uri()]
-        program.append(str(path))
+        program = ["node", "--import", self.GUARD.as_uri(), str(path)]
         # controller scripts like i-jared's take the address as an option, and use comma's own without it
         if "args.origin" in path.read_text(encoding="utf8", errors="replace"):
             program += ["--origin", f"http://{site}"]
@@ -758,6 +756,14 @@ class WebServer(ThreadingHTTPServer):
     """Python's own web server, except that someone hanging up isn't treated as an error."""
 
     daemon_threads = True
+    # on Windows, the usual setting lets two programs share one port without any error, so this one says no to that
+    allow_reuse_address = sys.platform != "win32"
+
+    def server_bind(self):
+        """Claim the port, and make sure nothing else is already using it."""
+        if sys.platform == "win32":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
     def handle_error(self, request, address):
         """Stay quiet when someone hangs up. Show every other error."""
@@ -774,6 +780,7 @@ def serve(port=8000, lag=USUAL_LAG):
 
     Output:
         rig: the simulated robots.
+        port: the port it ended up on. If the one asked for is taken, a free one is used instead.
     """
     saves.tidy_up()
     rig = robots.Rig()
@@ -788,10 +795,13 @@ def serve(port=8000, lag=USUAL_LAG):
     Messages.lag = lag / 1000
 
     # 127.0.0.1 means only this computer can connect
-    web = WebServer(("127.0.0.1", port), Messages)
+    try:
+        web = WebServer(("127.0.0.1", port), Messages)
+    except OSError:
+        web = WebServer(("127.0.0.1", 0), Messages)     # 0 means any free port
     for job in (rig.keep_going, broadcast.send_video, broadcast.send_overlay, broadcast.deliver, web.serve_forever):
         threading.Thread(target=job, daemon=True).start()
-    return rig
+    return rig, web.server_address[1]
 
 
 class Window:
@@ -834,8 +844,10 @@ def main():
     options.add_argument("--lag", type=float, default=USUAL_LAG, help="milliseconds of delay. 0 turns it off")
     chosen = options.parse_args()
 
-    serve(chosen.port, chosen.lag)
-    address = f"http://127.0.0.1:{chosen.port}"
+    _, port = serve(chosen.port, chosen.lag)
+    if port != chosen.port:
+        print(f"Port {chosen.port} is taken, so using {port} instead.")
+    address = f"http://127.0.0.1:{port}"
     print(f"Balltoss simulator is running at {address}")
     print("Open that address in a browser to watch, or connect a controller script to it. Close it with Ctrl+C.")
 

@@ -45,6 +45,12 @@ WIRES = [
      (-0.151, -0.151), (-0.184, -0.097), (-0.210, -0.048), (-0.275, -0.013)],
     [(-0.034, -0.320), (-0.086, -0.310)],
 ]
+# the short second wire from the left and middle arms. Balls roll over these, because as walls
+# they would close a pocket under the arm that a ball can never leave
+SHORT_WIRES = [
+    [(-0.022, 0.340), (-0.032, 0.321), (-0.041, 0.303)],
+    [(-0.024, 0.041), (-0.043, 0.043), (-0.061, 0.045), (-0.078, 0.046), (-0.087, 0.040)],
+]
 THICK_WIRE = [(-0.098, 0.055), (-0.140, 0.045), (-0.192, 0.031), (-0.239, 0.011), (-0.281, -0.005), (-0.320, -0.022)]
 # a thinner wire hangs loose next to the thick one
 LOOSE_WIRE = [(-0.105, 0.055), (-0.140, 0.064), (-0.175, 0.060), (-0.210, 0.040), (-0.232, 0.016)]
@@ -93,10 +99,10 @@ def add_line(world, points, thickness, color, touch=ONLY_LOOKS):
         world.add_geom(type=CAPSULE, fromto=[*start, *end], size=[thickness, 0, 0], rgba=color, **touch)
 
 
-def add_wire(world, points, thickness):
+def add_wire(world, points, thickness, touch=STOPS_BALLS):
     """Lay a wire on the floor, with a white zip tie every few centimetres."""
     points = [(x, y, thickness) for x, y in points]
-    add_line(world, points, thickness, WIRE_COLOR, STOPS_BALLS)
+    add_line(world, points, thickness, WIRE_COLOR, touch)
 
     since_tie = 0.0
     for start, end in zip(points[:-1], points[1:]):
@@ -219,6 +225,8 @@ def add_wires(field):
     """Lay all the wires on the floor."""
     for wire in WIRES:
         add_wire(field.worldbody, wire, 0.0045)
+    for wire in SHORT_WIRES:
+        add_wire(field.worldbody, wire, 0.0045, ONLY_LOOKS)
     add_wire(field.worldbody, THICK_WIRE, 0.008)
     add_wire(field.worldbody, LOOSE_WIRE, 0.003)
     for tape in TAPES:

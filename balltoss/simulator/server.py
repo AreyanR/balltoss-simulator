@@ -55,7 +55,7 @@ QUIET = 15                     # seconds without a message before the next one s
 
 # comma's robots were played over the internet, so everything arrived a little late
 USUAL_LAG = 95                 # milliseconds, for commands
-CAMERA_LAG = 30                # milliseconds more for the video and ball positions. 126 in total in 202 real recordings
+CAMERA_LAG = 30                # milliseconds more for the video and ball positions. 126 in total, the middle of i-jared's 202 real samples
 
 # the kinds of WebSocket messages, with the numbers every browser uses
 TEXT, BINARY, GOODBYE, STILL_THERE, YES = 1, 2, 8, 9, 10
@@ -253,7 +253,7 @@ class ControllerRunner:
     """
 
     LANGUAGES = {".py": "python", ".mjs": "node", ".js": "node"}
-    USUAL_STARTS = ["run_slot", "main", "run", "start", "bot", "controller", "example_controller", "index", "play"]
+    USUAL_STARTS = ["run_slot", "main", "run", "start", "bot", "example_controller", "controller", "index", "play"]
     SKIP = {"node_modules", "__pycache__", "venv", "env", "site-packages"}
     DEEPEST = 3                            # how many folders deep to look for code
     MOST_FILES = 100
